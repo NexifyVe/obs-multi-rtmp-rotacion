@@ -1,0 +1,32 @@
+name: Build from ZIP
+on: workflow_dispatch
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extract ZIP
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem *.zip | Select-Object -First 1
+          if (-not $zip) { throw 'No encuentro el ZIP en la raiz del repo' }
+          Expand-Archive $zip.FullName -DestinationPath _src
+          robocopy _src\obs-multi-rtmp . /E /NFL /NDL /NJH /NJS /NP
+          if ($LASTEXITCODE -ge 8) { exit 1 } else { exit 0 }
+      - name: Build
+        shell: pwsh
+        run: |
+          $BuildArgs = @{ Target = 'x64'; Configuration = 'RelWithDebInfo' }
+          .github/scripts/Build-Windows.ps1 @BuildArgs
+      - name: Package
+        shell: pwsh
+        run: |
+          $PackageArgs = @{ Target = 'x64'; Configuration = 'RelWithDebInfo' }
+          .github/scripts/Package-Windows.ps1 @PackageArgs
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: obs-multi-rtmp-0.8.8-windows-x64
+          path: release/obs-multi-rtmp-0.8.8-windows-x64*.*
